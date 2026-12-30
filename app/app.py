@@ -30,19 +30,47 @@ PROJECT_ROOT = os.path.dirname(
 
 load_dotenv(os.path.join(PROJECT_ROOT, ".env"))
 
+
+def get_db_setting(key):
+    """Use Streamlit Cloud secrets when available; otherwise use local .env."""
+    try:
+        value = st.secrets.get(key)
+    except Exception:
+        value = None
+
+    if value not in (None, ""):
+        return value
+
+    return os.getenv(key)
+
+
+DB_USER = get_db_setting("DB_USER")
+DB_PASSWORD = get_db_setting("DB_PASSWORD")
+DB_HOST = get_db_setting("DB_HOST")
+DB_PORT = get_db_setting("DB_PORT") or "5432"
+DB_NAME = get_db_setting("DB_NAME")
+
+# Supabase requires SSL. Keep local PostgreSQL connections unchanged.
+DB_QUERY = (
+    {"sslmode": "require"}
+    if DB_HOST and "supabase" in DB_HOST.lower()
+    else {}
+)
+
 DB_URL = URL.create(
     drivername="postgresql+psycopg2",
-    username=os.getenv("DB_USER"),
-    password=os.getenv("DB_PASSWORD"),
-    host=os.getenv("DB_HOST"),
-    port=os.getenv("DB_PORT"),
-    database=os.getenv("DB_NAME")
+    username=DB_USER,
+    password=DB_PASSWORD,
+    host=DB_HOST,
+    port=int(DB_PORT),
+    database=DB_NAME,
+    query=DB_QUERY
 )
 
 
 @st.cache_resource
 def get_engine():
-    return create_engine(DB_URL)
+    return create_engine(DB_URL, pool_pre_ping=True)
 
 
 engine = get_engine()
@@ -1431,7 +1459,7 @@ elif page == "Weather vs Pollution":
 
 elif page == "Data Health":
 
-    st.title("🩺 Data Health & Quality")
+    st.title("🧪 Data Health & Quality")
 
     st.markdown(
         "### Monitoring the Reliability of Climate and Air Quality Data"
